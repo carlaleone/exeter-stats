@@ -5,7 +5,7 @@
 ### Load data and packages ----
 install.packages("pacman")
 library(pacman)
-pacman::p_load(stringr, tidyverse, readxl, readr, vegan, report, BiodiversityR, RColorBrewer, car, pheatmap, broom, patchwork)
+pacman::p_load(stringr, tidyverse, readxl, readr, vegan, report, BiodiversityR, RColorBrewer, car, pheatmap, broom, patchwork, flextable, officer)
 setwd("/Users/carlaleone/Desktop/Exeter/dissertation")
 metabarcoding_data <- read_csv("data/metabarcoding_results_new.csv") 
 #View(metabarcoding_data)
@@ -267,6 +267,57 @@ richness_plot
 
 #----
 
+
+### Summary Table: Temperature and Richness ----
+# We need to summarize the total sp. richness, mean richness [95% CI], and mean reads per species for the two temperature groups:
+
+# Summarising total richness:
+tab_totals <- meta %>%
+  group_by(temperature) %>%
+  summarise(
+    sample_size     = n_distinct(`Sample ID`),
+    total_richness  = n_distinct(Species, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# Function for mean sp. richness with 95% CI:
+richness_ci <- function(x) {
+  x  <- x[!is.na(x)]
+  n  <- length(x)
+  m  <- mean(x)
+  hw <- qt(0.975, df = n - 1) * sd(x) / sqrt(n)   # t-based 95% CI
+  c(mean = m, lwr = m - hw, upr = m + hw)
+}
+
+
+# Summarise the mean richness and the 95% CIs:
+tab_richness <- meta %>%
+  group_by(`Sample ID`, temperature) %>%
+  summarise(richness = n_distinct(Species, na.rm = TRUE), .groups = "drop") %>%
+  group_by(temperature) %>%
+  summarise(
+    rich_mean = richness_ci(richness)[["mean"]],
+    rich_lwr  = richness_ci(richness)[["lwr"]],
+    rich_upr  = richness_ci(richness)[["upr"]],
+    .groups = "drop"
+  )
+
+
+# Summarise the reads:
+tab_reads <- meta %>%
+  filter(!is.na(Species)) %>%
+  group_by(temperature) %>%
+  summarise(
+    n_detections = n(),
+    reads_mean   = mean(`Total read`, na.rm = TRUE),
+    reads_sd     = sd(`Total read`, na.rm = TRUE),
+    reads_lwr    = reads_mean - qt(0.975, n_detections - 1) * reads_sd / sqrt(n_detections),
+    reads_upr    = reads_mean + qt(0.975, n_detections - 1) * reads_sd / sqrt(n_detections),
+    .groups = "drop"
+  )
+
+#----
+#----
 ### MULTIVARIATE ANALYSIS: SPECIES COMPOSITION---- 
 
 ### Create community data ----
@@ -845,7 +896,8 @@ ggplot(richness_long, aes(x = duration, y = Richness, color = temperature, linet
 
 # ----
 # ----
-### Extra data exploration for sequencing summary ----
+### Sequencing Results (Summary Stats) ----
+
 # Summary table for the number of Reads, bp lenghts, for each treatment (10 rows total)
 summary_meta <- meta %>%
   group_by(duration, temperature) %>%
@@ -856,9 +908,11 @@ summary_meta <- meta %>%
     BP_length = sum(`Align Len`, na.rm = T),
     Count = n()
   )
-View(summary_meta)
+
+
 sd(full_meta$`Align Len`, na.rm = T)
-# 1.973787
+# 1.973787 = sd of the alignment length
+
 sum(summary_meta$Total_Read) # = 466857
 
 
