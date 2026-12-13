@@ -8,7 +8,7 @@ library(pacman)
 pacman::p_load(stringr, tidyverse, readxl, readr, vegan, report, BiodiversityR, RColorBrewer, car, pheatmap, broom, patchwork, flextable, officer)
 setwd("/Users/carlaleone/Desktop/Exeter/dissertation")
 metabarcoding_data <- read_csv("data/metabarcoding_results_new.csv") 
-#View(metabarcoding_data)
+View(metabarcoding_data)
 #----
 
 #----
@@ -898,6 +898,79 @@ ggplot(richness_long, aes(x = duration, y = Richness, color = temperature, linet
 # ----
 ### Sequencing Results (Summary Stats) ----
 
+# Total # of reads (only target sequence) of samples (not blanks)
+sum(meta$`Total read`, na.rm=T)
+#466857
+
+# Total FR and A reads
+meta %>%
+  group_by(temperature) %>%
+  summarise(total_reads = sum(`Total read`, na.rm = TRUE))
+# FR= 370462
+# A =  96395
+
+370462/466857
+# 0.7935235 = ~ 79.35% of reads were from FR
+
+
+# Total Detections
+meta %>%
+  filter(!is.na(Species)) %>%
+  distinct(`Sample ID`, Species) %>%
+  nrow()
+# 16
+
+# Samples with detections
+meta %>%
+  filter(!is.na(Species)) %>%
+  distinct(`Sample ID`) %>%
+  nrow()
+# 11
+
+# Teleost species detected for each temperature:
+meta %>%
+  filter(!is.na(Species)) %>%
+  group_by(temperature) %>%
+  distinct(Species)
+
+# FR = 3
+# A = 8
+
+# Number of detections for each temperature (total detections 16)
+meta %>%
+  filter(!is.na(Species)) %>%
+  distinct(`Sample ID`, temperature, Species) %>%
+  count(temperature)
+
+13/16
+#0.8125 = 81.25 % of detections from A
+
+
+# Number of treatments with detections
+meta %>%
+  filter(!is.na(Species)) %>%
+  distinct(temperature, duration) %>%
+  nrow()
+
+# 7
+
+
+# Sequencing depth 
+seq_depth <- meta %>%
+  filter(!is.na(`Total read`)) %>%
+  group_by(temperature, `Sample ID`) %>%
+  summarise(reads = sum(`Total read`), .groups = "drop")
+
+seq_depth %>% summarise(n = n(), mean = mean(reads), se = sd(reads) / sqrt(n()))
+# mean = 42442 se =28054
+
+seq_depth %>% group_by(temperature) %>%
+  summarise(n = n(), mean = mean(reads), se = sd(reads) / sqrt(n()))
+# FR = 123487. 97226.
+# A = 12049.  7020.
+
+### ----
+
 # Summary table for the number of Reads, bp lenghts, for each treatment (10 rows total)
 summary_meta <- meta %>%
   group_by(duration, temperature) %>%
@@ -950,25 +1023,8 @@ sum(summary_ambient_reads$Total_Read)
 370462/466857
 #0.7935235
 
-## How many species did we detect in total?
-length(unique(meta$Species))
-# 9 unique species [remove the NA]
-unique(meta$Species)
 
 
-# in data_long
-sum(is.na(data_long$reads))
-sum(data_long$reads == 0, na.rm = TRUE)
-# how many total detections?
-meta %>%
-  filter(!is.na(`Total read`) & `Total read` > 0) %>%
-  group_by(temperature, Species) %>%
-  summarise(n_detections = n(), .groups = "drop")
-#17 total MiFish detections 
-
-#11 samples had detections [remove the NA]fo
-length(unique(meta$`Sample name`))
-unique(meta$`Sample name`)
 
 ## How many species detected for each temperature?
 
