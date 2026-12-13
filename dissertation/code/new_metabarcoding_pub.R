@@ -609,10 +609,15 @@ temp.cca.plot.eli
 
 # plot together in a panel
 duration.cca.plot + temp.cca.plot
+#----
 
+#----
 
+## Var Part Function----
 all_varpart<- varpart(meta_hel, ~ duration, ~ temperature, data = treatments_cca)
 plot(all_varpart)
+all_varpart
+
 # ----
 
 # ----
