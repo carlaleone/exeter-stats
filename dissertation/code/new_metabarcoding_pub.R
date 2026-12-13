@@ -268,11 +268,11 @@ richness_plot
 #----
 
 
-### Summary Table: Temperature and Richness ----
+### Summary Tables: Temperature and Richness ----
 # We need to summarize the total sp. richness, mean richness [95% CI], and mean reads per species for the two temperature groups:
 
 # Summarising total richness:
-tab_totals <- meta %>%
+ meta %>%
   group_by(temperature) %>%
   summarise(
     sample_size     = n_distinct(`Sample ID`),
@@ -280,31 +280,23 @@ tab_totals <- meta %>%
     .groups = "drop"
   )
 
-# Function for mean sp. richness with 95% CI:
-richness_ci <- function(x) {
-  x  <- x[!is.na(x)]
-  n  <- length(x)
-  m  <- mean(x)
-  hw <- qt(0.975, df = n - 1) * sd(x) / sqrt(n)   # t-based 95% CI
-  c(mean = m, lwr = m - hw, upr = m + hw)
-}
-
 
 # Summarise the mean richness and the 95% CIs:
-tab_richness <- meta %>%
+meta %>%
   group_by(`Sample ID`, temperature) %>%
   summarise(richness = n_distinct(Species, na.rm = TRUE), .groups = "drop") %>%
   group_by(temperature) %>%
   summarise(
-    rich_mean = richness_ci(richness)[["mean"]],
-    rich_lwr  = richness_ci(richness)[["lwr"]],
-    rich_upr  = richness_ci(richness)[["upr"]],
-    .groups = "drop"
+    n         = n(),
+    rich_mean = mean(richness),
+    rich_sd   = sd(richness),
+    rich_lwr  = rich_mean - qt(0.975, n - 1) * rich_sd / sqrt(n),
+    rich_upr  = rich_mean + qt(0.975, n - 1) * rich_sd / sqrt(n)
   )
 
 
 # Summarise the reads:
-tab_reads <- meta %>%
+meta %>%
   filter(!is.na(Species)) %>%
   group_by(temperature) %>%
   summarise(
@@ -312,10 +304,38 @@ tab_reads <- meta %>%
     reads_mean   = mean(`Total read`, na.rm = TRUE),
     reads_sd     = sd(`Total read`, na.rm = TRUE),
     reads_lwr    = reads_mean - qt(0.975, n_detections - 1) * reads_sd / sqrt(n_detections),
-    reads_upr    = reads_mean + qt(0.975, n_detections - 1) * reads_sd / sqrt(n_detections),
-    .groups = "drop"
+    reads_upr    = reads_mean + qt(0.975, n_detections - 1) * reads_sd / sqrt(n_detections)
   )
 
+# Number of species detected for each duration group (Table 2)
+meta %>%
+  filter(!is.na(Species)) %>%
+  group_by(duration) %>%
+  summarise(total_richness = n_distinct(Species))
+
+# Mean richness per duration
+sp_rich %>%
+  group_by(duration) %>%
+  summarise(
+    n    = n(),
+    mean = mean(richness),
+    sd   = sd(richness),
+    lwr  = mean - qt(0.975, n - 1) * sd / sqrt(n),
+    upr  = mean + qt(0.975, n - 1) * sd / sqrt(n)
+  )
+
+# Reads per duration
+meta %>%
+  filter(!is.na(Species)) %>%
+  distinct(`Sample ID`, duration, Species, .keep_all = TRUE) %>%
+  group_by(duration) %>%
+  summarise(
+    n    = n(),
+    mean = mean(`Total read`),
+    sd   = sd(`Total read`),
+    lwr  = mean - qt(0.975, n - 1) * sd / sqrt(n),
+    upr  = mean + qt(0.975, n - 1) * sd / sqrt(n)
+  )
 #----
 #----
 ### MULTIVARIATE ANALYSIS: SPECIES COMPOSITION---- 
@@ -596,6 +616,7 @@ plot(all_varpart)
 # ----
 
 # ----
+
 ### Heat maps with total hellinger transformation ---- 
 
 # create new data frame for community comp
@@ -971,6 +992,11 @@ seq_depth %>% group_by(temperature) %>%
 
 ### ----
 
+### ----
+
+### OLD SUMMARY CODE ----
+
+
 # Summary table for the number of Reads, bp lenghts, for each treatment (10 rows total)
 summary_meta <- meta %>%
   group_by(duration, temperature) %>%
@@ -1141,71 +1167,7 @@ boxplot(meta$Reads ~ meta$Duration)
 # seems like fewer reads in week 4
 
 
-# Sequencing Depth ----
-#Sequencing depth = number of times the target sequence was identified in the samples including only samples where sequences were identified:
-sum(meta_wide_clean)
-# 467,030 reads from the 11 samples 
-#466, 857
-467030 - 466857
-sum(meta_wide_clean)/11
-#42441.55
 
-#convert to long format
-colnames(meta_wide_clean)
-meta_long_clean <- meta_wide_clean %>%
-  rownames_to_column(var = "Sample ID") %>%
-  pivot_longer(cols = -"Sample ID",
-               names_to = "species",
-               values_to = "reads")
-
-data_long <- meta_long_clean %>%
-  left_join(treatments, by = "Sample ID")
-View(data_long)
-
-data_long<- data_long %>%
-  filter(reads > 0) %>%
-  group_by(temperature, species, `Sample ID`) %>%
-  summarise(n_detections = n(),
-            reads = `reads`,
-            .groups = "drop")
-
-# sd of total sampling depth
-sd(data_long$reads)/sqrt(11)
-#28051.46
-
-sum(data_long$reads)
-#466857
-
-data_long %>%
-  group_by(temperature) %>%
-  summarise(total_reads = sum(reads, na.rm = TRUE))
-
-#total reads per temp
-#ambient: 96395
-#frozen: 370462
-
-#sequencing depth
-#ambient
-96395/8
-
-#frozen
-370462/3
-
-data_long %>%
-  group_by(temperature) %>%
-  summarise(total_reads = sd(reads, na.rm = TRUE))
-#sd
-#ambient: 12694
-#frozen: 168401
-
-#se
-#ambient
-12694/sqrt(8)
-# 4488.007
-
-#frozen
-168401/sqrt(3)
-#97226.36
 
 # ----
 
